@@ -3,7 +3,6 @@ FROM streetwriters/identity:latest AS identity
 FROM streetwriters/notesnook-sync:latest AS sync
 FROM streetwriters/sse:latest AS sse
 FROM streetwriters/monograph:latest AS monograph
-FROM mongo:7.0.12 AS mongo
 FROM minio/minio:RELEASE.2024-07-29T22-14-52Z AS minio
 FROM minio/mc:RELEASE.2024-07-26T13-08-44Z AS mc
 
@@ -24,6 +23,14 @@ RUN apt-get update && apt-get install -y \
     libcurl4 \
     && rm -rf /var/lib/apt/lists/*
 
+# Install MongoDB 7.0
+RUN curl -fsSL https://www.mongodb.org/static/pgp/server-7.0.asc | \
+   gpg --dearmor -o /usr/share/keyrings/mongodb-server-7.0.gpg && \
+   echo "deb [ signed-by=/usr/share/keyrings/mongodb-server-7.0.gpg ] http://repo.mongodb.org/apt/debian bookworm/mongodb-org/7.0 main" | \
+   tee /etc/apt/sources.list.d/mongodb-org-7.0.list && \
+   apt-get update && apt-get install -y mongodb-org-server mongodb-mongosh && \
+   rm -rf /var/lib/apt/lists/*
+
 # Install Node.js 18
 RUN curl -fsSL https://deb.nodesource.com/setup_18.x | bash - && \
     apt-get install -y nodejs
@@ -31,10 +38,6 @@ RUN curl -fsSL https://deb.nodesource.com/setup_18.x | bash - && \
 # Install Deno
 RUN curl -fsSL https://deno.land/x/install/install.sh | sh && \
     mv /root/.deno/bin/deno /usr/local/bin/deno
-
-# Copy MongoDB
-COPY --from=mongo /usr/bin/mongod /usr/bin/mongod
-COPY --from=mongo /usr/bin/mongosh /usr/bin/mongosh
 
 # Copy Minio
 COPY --from=minio /usr/bin/minio /usr/bin/minio

@@ -35,6 +35,18 @@ if [ ! -f /data/db/.mongodb_initialized ]; then
     touch /data/db/.mongodb_initialized
 fi
 
+# Internal credentials
+if [ ! -f /data/.internal_creds ]; then
+    MINIO_USER=$(cat /proc/sys/kernel/random/uuid | tr -d '-' | head -c 16)
+    MINIO_PASS=$(cat /proc/sys/kernel/random/uuid | tr -d '-' | head -c 32)
+    echo "MINIO_ROOT_USER=$MINIO_USER" > /data/.internal_creds
+    echo "MINIO_ROOT_PASSWORD=$MINIO_PASS" >> /data/.internal_creds
+fi
+source /data/.internal_creds
+export MINIO_ROOT_USER MINIO_ROOT_PASSWORD
+export S3_ACCESS_KEY_ID=$MINIO_ROOT_USER
+export S3_ACCESS_KEY=$MINIO_ROOT_PASSWORD
+
 # Initialize Minio Bucket if not already done
 if [ ! -f /data/s3/.minio_initialized ]; then
     echo "Initializing Minio..."
@@ -46,7 +58,7 @@ if [ ! -f /data/s3/.minio_initialized ]; then
         sleep 2
     done
 
-    mc alias set minio http://127.0.0.1:9000 minioadmin minioadmin
+    mc alias set minio http://127.0.0.1:9000 $MINIO_ROOT_USER $MINIO_ROOT_PASSWORD
     mc mb minio/attachments
 
     kill $MINIO_PID
@@ -60,10 +72,6 @@ export NOTESNOOK_API_SECRET="${NOTESNOOK_API_SECRET:-$(cat /proc/sys/kernel/rand
 export DISABLE_SIGNUPS="${DISABLE_SIGNUPS:-false}"
 
 # Public URLs
-# These should ideally be set based on the assigned domain, but for now we use localhost or relative paths if possible
-# StartOS 0.3.5+ handles the external domain, but the app needs to know its own URL.
-# If these aren't set, some features might break.
-# We'll default to the standard StartOS interface address if possible, but for now 127.0.0.1 is a safe internal default.
 export AUTH_SERVER_PUBLIC_URL="${AUTH_SERVER_PUBLIC_URL:-/auth}"
 export NOTESNOOK_APP_PUBLIC_URL="${NOTESNOOK_APP_PUBLIC_URL:-/}"
 export MONOGRAPH_PUBLIC_URL="${MONOGRAPH_PUBLIC_URL:-/monograph}"
@@ -79,13 +87,20 @@ export SSE_SERVER_HOST=127.0.0.1
 export SELF_HOSTED=1
 
 # Database and S3 connection strings
+# Support both naming conventions
 export MONGODB_CONNECTION_STRING="mongodb://127.0.0.1:27017/?replSet=rs0"
+export MongoDB__ConnectionString=$MONGODB_CONNECTION_STRING
+export MONGODB_DATABASE_NAME="notesnook"
+export MongoDB__Database=$MONGODB_DATABASE_NAME
+# Identity server specific
+export IDENTITY_DATABASE_NAME="identity"
+
 export S3_INTERNAL_SERVICE_URL="http://127.0.0.1:9000"
+export FileStorage__S3__EndPoint=$S3_INTERNAL_SERVICE_URL
 export S3_INTERNAL_BUCKET_NAME="attachments"
-export S3_ACCESS_KEY_ID="minioadmin"
-export S3_ACCESS_KEY="minioadmin"
-export MINIO_ROOT_USER="minioadmin"
-export MINIO_ROOT_PASSWORD="minioadmin"
+export FileStorage__S3__BucketName=$S3_INTERNAL_BUCKET_NAME
+export FileStorage__S3__AccessKey=$S3_ACCESS_KEY_ID
+export FileStorage__S3__SecretKey=$S3_ACCESS_KEY
 
 # Start supervisord
 exec /usr/bin/supervisord -c /etc/supervisor/conf.d/supervisord.conf

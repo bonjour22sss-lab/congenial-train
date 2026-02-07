@@ -4,11 +4,11 @@ TS_FILES := $(shell find ./ -name "*.ts")
 
 # Determine architecture
 ifeq ($(shell uname -m),x86_64)
-	ARCH := x86_64
+	ARCH := amd64
 else ifeq ($(shell uname -m),aarch64)
-	ARCH := aarch64
+	ARCH := arm64
 else ifeq ($(shell uname -m),arm64)
-	ARCH := aarch64
+	ARCH := arm64
 endif
 
 all: $(PKG_ID).s9pk
