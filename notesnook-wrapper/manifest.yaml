@@ -1,0 +1,73 @@
+id: notesnook
+title: "Notesnook"
+version: 3.3.8
+release-notes: |
+  Initial release of Notesnook for StartOS.
+  Includes Sync Server, Identity Server, SSE Server, Monograph Server, and Web Client.
+license: GPL-3.0-or-later
+wrapper-repo: "https://github.com/Start9Labs/notesnook-startos"
+upstream-repo: "https://github.com/streetwriters/notesnook"
+support-site: "https://docs.notesnook.com/"
+marketing-site: "https://notesnook.com/"
+build: ["make"]
+description:
+  short: End-to-end encrypted note-taking app.
+  long: |
+    Notesnook is a free (as in speech) & open-source note-taking app focused on user privacy & ease of use. This package includes the full self-hosted backend and the web client.
+assets:
+  license: LICENSE
+  icon: icon.png
+  instructions: instructions.md
+main:
+  type: docker
+  image: main
+  entrypoint: "docker_entrypoint.sh"
+  args: []
+  mounts:
+    main: /data
+hardware-requirements:
+  arch:
+    - x86_64
+    - aarch64
+health-checks:
+  main:
+    name: Main UI
+    success-message: Notesnook is ready.
+    type: docker
+    image: main
+    entrypoint: "curl"
+    args: ["-f", "http://localhost/"]
+    system: false
+volumes:
+  main:
+    type: data
+interfaces:
+  main:
+    name: User Interface
+    description: The Notesnook Web Client and API
+    tor-config:
+      port-mapping:
+        80: "80"
+    lan-config:
+      443:
+        ssl: true
+        internal: 80
+    ui: true
+    protocols:
+      - tcp
+      - http
+config:
+  get:
+    type: docker
+    image: main
+    system: false
+    entrypoint: "notesnook-config"
+    args: ["get"]
+    io-format: json
+  set:
+    type: docker
+    image: main
+    system: false
+    entrypoint: "notesnook-config"
+    args: ["set"]
+    io-format: json
